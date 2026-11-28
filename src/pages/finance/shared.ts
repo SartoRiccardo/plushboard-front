@@ -5,6 +5,8 @@ export interface Account {
   name: string
   description: string | null
   dare_increases: boolean
+  category_id: number | null
+  sort_order: number
   dare_sum: number
   avere_sum: number
   balance: number

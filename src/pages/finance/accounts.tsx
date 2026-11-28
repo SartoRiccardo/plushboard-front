@@ -22,17 +22,52 @@ import {
 } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
+import { CategoryIcon } from "@/lib/category-icons"
 import { DeleteConfirm } from "./delete-confirm"
 import { detailOf, fmtEur, type Account } from "./shared"
 
+interface Category {
+  id: number
+  name: string
+  icon: string
+  sort_order: number
+}
+
+// helpers for the DnD order persistence: the flat list order is what gets
+// persisted (sort_order = global index); grouping re-sorts by category, so
+// the flat order only needs the right order WITHIN each category
+function rowsOf(all: Account[], categoryId: number | null): Account[] {
+  return all.filter((a) => (a.category_id ?? null) === categoryId)
+}
+
+// category sections in their sort order, uncategorized last; the API already
+// returns accounts in this order, we just bucket them
+function groups(
+  accounts: Account[],
+  categories: Category[] | null,
+): [Category | null, Account[]][] {
+  const out: [Category | null, Account[]][] = (categories ?? []).map((cat) => [
+    cat,
+    rowsOf(accounts, cat.id),
+  ])
+  const none = rowsOf(accounts, null)
+  if (none.length) out.push([null, none])
+  return out.filter(([, rows]) => rows.length > 0)
+}
+
 export function AccountsSection() {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
+  const [categories, setCategories] = useState<Category[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const data = await api<{ accounts: Account[] }>("/api/finance/overview")
+      const [data, cats] = await Promise.all([
+        api<{ accounts: Account[] }>("/api/finance/overview"),
+        api<Category[]>("/api/finance/categories"),
+      ])
       setAccounts(data.accounts)
+      setCategories(cats)
       setLoadError(null)
     } catch (e) {
       setLoadError(detailOf(e))
@@ -43,11 +78,58 @@ export function AccountsSection() {
     load()
   }, [load])
 
+  // --- drag & drop: reorder within a category, or drop onto another
+  // category header to move it there. Persists the full order in one call.
+  const [dragging, setDragging] = useState<number | null>(null)
+
+  const persistOrder = async (rows: Account[]) => {
+    setAccounts(rows)
+    try {
+      await api("/api/finance/accounts-order", {
+        method: "PUT",
+        body: JSON.stringify({
+          items: rows.map((a, i) => ({
+            id: a.id,
+            category_id: a.category_id,
+            sort_order: i,
+          })),
+        }),
+      })
+    } catch (e) {
+      setLoadError(detailOf(e))
+      load()
+    }
+  }
+
+  const moveWithin = (categoryId: number | null, fromId: number, toId: number) => {
+    if (!accounts) return
+    const inCat = rowsOf(accounts, categoryId)
+    const from = inCat.findIndex((a) => a.id === fromId)
+    const to = inCat.findIndex((a) => a.id === toId)
+    if (from < 0 || to < 0 || from === to) return
+    const moved = [...inCat]
+    moved.splice(to, 0, moved.splice(from, 1)[0])
+    persistOrder([
+      ...accounts.filter((a) => (a.category_id ?? null) !== categoryId),
+      ...moved,
+    ])
+  }
+
+  const moveToCategory = (categoryId: number | null) => {
+    if (!accounts || dragging == null) return
+    const dragged = accounts.find((a) => a.id === dragging)
+    if (!dragged || (dragged.category_id ?? null) === categoryId) return
+    const moved = { ...dragged, category_id: categoryId }
+    persistOrder([...accounts.filter((a) => a.id !== dragging), moved])
+    setDragging(null)
+  }
+
   // --- add-account dialog ---
   const [open, setOpen] = useState(false)
   const [name, setName] = useState("")
   const [desc, setDesc] = useState("")
   const [dareIncreases, setDareIncreases] = useState(true)
+  const [categoryId, setCategoryId] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
 
@@ -62,11 +144,13 @@ export function AccountsSection() {
           name: name.trim(),
           description: desc.trim() || undefined,
           dare_increases: dareIncreases,
+          category_id: categoryId,
         }),
       })
       setName("")
       setDesc("")
       setDareIncreases(true)
+      setCategoryId(null)
       setOpen(false)
       await load()
     } catch (e) {
@@ -120,6 +204,19 @@ export function AccountsSection() {
               <BoxedCheckbox checked={dareIncreases} onCheckedChange={setDareIncreases}>
                 Grows with Dare
               </BoxedCheckbox>
+              <select
+                className={selectCls}
+                value={categoryId ?? ""}
+                onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}
+                aria-label="Category"
+              >
+                <option value="">no category</option>
+                {(categories ?? []).map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
               {addError && (
                 <Alert variant="destructive">
                   <AlertTitle>Could not add account</AlertTitle>
@@ -159,48 +256,91 @@ export function AccountsSection() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {accounts.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell className="font-medium">
-                  {a.name}
-                  {!a.dare_increases && (
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger
-                          render={
-                            <span className="ml-1.5 inline-flex cursor-default items-center align-middle text-muted-foreground">
-                              <ArrowDownRight className="size-3.5" />
-                            </span>
-                          }
-                        />
-                        <TooltipContent>Grows with Avere</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  )}
-                  {a.description && (
-                    <div className="text-xs font-normal text-muted-foreground">
-                      {a.description}
-                    </div>
-                  )}
-                </TableCell>
+            {groups(accounts, categories).map(([cat, rows]) => [
+              <TableRow
+                key={`cat-${cat ? cat.id : "none"}`}
+                className="hover:bg-transparent"
+                onDragOver={(e) => {
+                  if (dragging != null) e.preventDefault()
+                }}
+                onDrop={() => moveToCategory(cat ? cat.id : null)}
+              >
                 <TableCell
-                  className="text-right font-medium tabular-nums"
-                  style={a.balance < 0 ? { color: "#d03b3b" } : undefined}
+                  colSpan={3}
+                  className="bg-muted/50 px-6 text-sm font-medium text-muted-foreground"
                 >
-                  {fmtEur(a.balance)}
+                  <span className="flex items-center gap-1.5">
+                    {cat && (
+                      <span className="inline-flex items-center">
+                        <CategoryIcon name={cat.icon} className="size-3.5" />
+                      </span>
+                    )}
+                    {cat ? cat.name : "Uncategorized"}
+                    <span className="text-xs font-normal">({rows.length})</span>
+                  </span>
                 </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Delete ${a.name}`}
-                    onClick={() => setConfirm(a)}
+              </TableRow>,
+              ...rows.map((a) => (
+                <TableRow
+                  key={a.id}
+                  draggable
+                  onDragStart={() => setDragging(a.id)}
+                  onDragEnd={() => setDragging(null)}
+                  onDragOver={(e) => {
+                    if (dragging != null && dragging !== a.id) e.preventDefault()
+                  }}
+                  onDrop={(e) => {
+                    e.stopPropagation()
+                    if (dragging != null && dragging !== a.id) {
+                      moveWithin(cat ? cat.id : null, dragging, a.id)
+                      setDragging(null)
+                    }
+                  }}
+                  className={dragging === a.id ? "opacity-40" : "cursor-grab"}
+                >
+                  <TableCell className="font-medium">
+                    {a.name}
+                    {!a.dare_increases && (
+                      <TooltipProvider>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <span className="ml-1.5 inline-flex cursor-default items-center align-middle text-muted-foreground">
+                                <ArrowDownRight className="size-3.5" />
+                              </span>
+                            }
+                          />
+                          <TooltipContent>Grows with Avere</TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    )}
+                    {a.description && (
+                      <div className="text-xs font-normal text-muted-foreground">
+                        {a.description}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell
+                    className="text-right font-medium tabular-nums"
+                    style={a.balance < 0 ? { color: "#d03b3b" } : undefined}
                   >
-                    <Trash2 />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+                    {fmtEur(a.balance)}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {(a.dare_sum !== 0 || a.avere_sum !== 0) ? null : (
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={`Delete ${a.name}`}
+                        onClick={() => setConfirm(a)}
+                      >
+                        <Trash2 />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              )),
+            ])}
           </TableBody>
         </Table>
       )}

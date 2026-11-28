@@ -12,6 +12,7 @@ import { FinanceIndex, FinanceLayout } from "@/pages/finance"
 import { AccountsSection } from "@/pages/finance/accounts"
 import { MovementsSection } from "@/pages/finance/movements"
 import { ProductsSection } from "@/pages/finance/products"
+import { CategoriesSection } from "@/pages/finance/categories"
 import { Settings } from "@/pages/settings"
 import { Traffic } from "@/pages/traffic"
 import { Wip } from "@/pages/wip"
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="accounts" element={<AccountsSection />} />
           <Route path="movements" element={<MovementsSection />} />
           <Route path="products" element={<ProductsSection />} />
+          <Route path="categories" element={<CategoriesSection />} />
         </Route>
         <Route path="/settings" element={<Settings />} />
         {/* All routes wired; the Wip fallback no longer renders. */}

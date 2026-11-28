@@ -6,6 +6,7 @@ const SUB = [
   { label: "Accounts", path: "accounts" },
   { label: "Movements", path: "movements" },
   { label: "Products", path: "products" },
+  { label: "Categories", path: "categories" },
 ]
 
 export function FinanceLayout() {
