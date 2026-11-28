@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom"
 import { Menu } from "lucide-react"
 import { NAV } from "@/lib/sources"
+import type { NavItem } from "@/lib/sources"
 import { StatusDot } from "@/components/status-dot"
 import type { SourceStatus } from "@/lib/sources"
 import { Button } from "@/components/ui/button"
@@ -18,11 +19,12 @@ import { cn } from "@/lib/utils"
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data } = useOverview()
   const sources = data?.sources ?? {}
-  const linkCls = (wip?: boolean) => ({ isActive }: { isActive: boolean }) =>
+  const linkCls = (isActive: boolean, item: NavItem) =>
     cn(
       "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground",
       isActive && "bg-muted text-foreground",
-      wip && "opacity-50",
+      item.wip && "opacity-50",
+      item.path?.startsWith("/finance/") && "pl-5",
     )
   return (
     <>
@@ -51,7 +53,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             to={item.path}
             end={item.path === "/"}
             onClick={onNavigate}
-            className={cn(linkCls(item.wip), item.path?.startsWith("/finance/") && "pl-5")}
+            className={({ isActive }) => linkCls(isActive, item)}
             title={info?.error ?? undefined}
           >
             {item.label}
