@@ -54,7 +54,8 @@ function FromMacro(props: { onDone: () => void }) {
 
   const ready =
     date !== "" &&
-    (picked?.inputs ?? []).every((i) => (values[i.name] ?? "").trim() !== "")
+    (picked?.inputs ?? []).every(
+      (i) => i.kind === "text" || (values[i.name] ?? "").trim() !== "")
 
   const submit = async () => {
     if (!picked || !ready) return
@@ -119,7 +120,8 @@ function FromMacro(props: { onDone: () => void }) {
                   min={i.kind === "text" ? undefined : "0"}
                   value={values[i.name] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [i.name]: e.target.value }))}
-                  placeholder={i.kind === "text" ? i.name
+                  placeholder={i.kind === "text"
+                    ? `${i.name} (optional)`
                     : `${i.name.replace(/_(usd|eur)$/, "")} ${i.kind === "money_usd" ? "$" : "€"}`}
                 />
               ))}
