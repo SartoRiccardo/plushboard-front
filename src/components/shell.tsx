@@ -18,9 +18,29 @@ import { cn } from "@/lib/utils"
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { data } = useOverview()
   const sources = data?.sources ?? {}
+  const linkCls = (wip?: boolean) => ({ isActive }: { isActive: boolean }) =>
+    cn(
+      "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground",
+      isActive && "bg-muted text-foreground",
+      wip && "opacity-50",
+    )
   return (
     <>
-      {NAV.map((item) => {
+      {NAV.filter((i) => !i.wip).map((item) => (
+        <NavLink
+          key={item.path}
+          to={item.path}
+          onClick={onNavigate}
+          className={linkCls()}
+          title={item.source ? sources[item.source]?.error ?? undefined : undefined}
+        >
+          {item.label}
+        </NavLink>
+      ))}
+      <div className="mt-3 mb-1 px-2.5 text-[10px] font-medium tracking-wider text-muted-foreground/60 uppercase">
+        WIP
+      </div>
+      {NAV.filter((i) => i.wip).map((item) => {
         const sid = item.source
         const info = sid ? sources[sid] : undefined
         const status: SourceStatus = info ? info.status : "never"
@@ -30,12 +50,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             to={item.path}
             end={item.path === "/"}
             onClick={onNavigate}
-            className={({ isActive }) =>
-              cn(
-                "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground",
-                isActive && "bg-muted text-foreground",
-              )
-            }
+            className={linkCls(true)}
             title={info?.error ?? undefined}
           >
             {item.label}

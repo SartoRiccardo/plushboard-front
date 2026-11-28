@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDownRight, Plus, Trash2 } from "lucide-react"
+import { ArrowDownRight, Map, Plus, Trash2 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { BoxedCheckbox } from "@/components/ui/checkbox"
@@ -98,7 +98,8 @@ export function AccountsSection() {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <AccountMappings />
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button size="sm"><Plus /> Add Account</Button>} />
           <DialogContent>
@@ -212,5 +213,87 @@ export function AccountsSection() {
         onConfirm={doDelete}
       />
     </section>
+  )
+}
+
+// --- account mappings: which ledger account each provider books against.
+// Unset keys keep the finance daemon in dry-run. Saves immediately.
+const MAPPING_LABELS: { key: string; label: string }[] = [
+  { key: "stripe_dare", label: "Stripe payout" },
+  { key: "paypal_dare", label: "PayPal payout" },
+  { key: "sales_avere", label: "Sale credit" },
+  { key: "kofi_avere", label: "Ko-fi tip credit" },
+]
+
+// Plain <select> styled to sit next to Input.
+const selectCls =
+  "h-8 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+
+function AccountMappings() {
+  const [open, setOpen] = useState(false)
+  const [mapping, setMapping] = useState<Record<string, number | null> | null>(null)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const [d, ov] = await Promise.all([
+        api<{ settings: { finance_accounts: Record<string, number | null> } }>("/api/settings"),
+        api<{ accounts: Account[] }>("/api/finance/overview"),
+      ])
+      setMapping(d.settings.finance_accounts)
+      setAccounts(ov.accounts)
+      setError(null)
+    } catch (e) {
+      setError(detailOf(e))
+    }
+  }, [])
+
+  const put = async (m: Record<string, number | null>) => {
+    setMapping(m)
+    try {
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ k: "finance_accounts", v: m }) })
+      setError(null)
+    } catch (e) {
+      setError(detailOf(e))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) load() }}>
+      <DialogTrigger render={<Button size="sm" variant="outline"><Map /> Account Mappings</Button>} />
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Account mappings</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-2 pr-2">
+          {mapping && MAPPING_LABELS.map(({ key, label }) => (
+            <label key={key} className="flex items-center gap-2 text-sm">
+              <span className="w-32 text-muted-foreground">{label}</span>
+              <select
+                className={selectCls + " min-w-0 flex-1"}
+                value={mapping[key] ?? ""}
+                onChange={(e) =>
+                  put({ ...mapping, [key]: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">not set</option>
+                {(accounts ?? []).map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {error && (
+            <Alert variant="destructive">
+              <AlertTitle>Save failed</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
   )
 }

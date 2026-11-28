@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { BoxedCheckbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -26,6 +27,8 @@ interface SettingsPayload {
     store_urls: string[]
     retention_days: number
     alert_rules: Record<string, boolean>
+    finance_accounts: Record<string, number | null>
+    finance_sync_dry_run: boolean
   }
   credentials: { var: string; set: boolean }[]
 }
@@ -169,6 +172,31 @@ export function Settings() {
                   <span className="text-muted-foreground">seconds</span>
                 </div>
               ))}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-sm font-medium">Finance sync</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <p className="text-xs text-muted-foreground">
+                Stripe/PayPal charges auto-log as movements every 2h. Fees go to
+                Commissioni, product cost to Costo del venduto / Magazzino (by
+                account name). Payout/sale accounts are mapped on the Finance →
+                Accounts page. Stays in dry-run until that mapping is set.
+              </p>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <BoxedCheckbox
+                  checked={data.settings.finance_sync_dry_run}
+                  onCheckedChange={(v) => put("finance_sync_dry_run", v, "dry-run")}
+                >
+                  Dry run (propose only, write nothing)
+                </BoxedCheckbox>
+                {data.settings.finance_sync_dry_run && (
+                  <span className="text-xs text-[#d03b3b]">not writing movements</span>
+                )}
+              </div>
             </CardContent>
           </Card>
 
