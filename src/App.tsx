@@ -8,7 +8,10 @@ import { Geo } from "@/pages/geo"
 import { Keywords } from "@/pages/keywords"
 import { Backlinks } from "@/pages/backlinks"
 import { Sales } from "@/pages/sales"
-import { Finance } from "@/pages/finance"
+import { FinanceIndex, FinanceLayout } from "@/pages/finance"
+import { AccountsSection } from "@/pages/finance/accounts"
+import { MovementsSection } from "@/pages/finance/movements"
+import { ProductsSection } from "@/pages/finance/products"
 import { Settings } from "@/pages/settings"
 import { Traffic } from "@/pages/traffic"
 import { Wip } from "@/pages/wip"
@@ -26,7 +29,12 @@ export default function App() {
         <Route path="/keywords" element={<Keywords />} />
         <Route path="/backlinks" element={<Backlinks />} />
         <Route path="/sales" element={<Sales />} />
-        <Route path="/finance" element={<Finance />} />
+        <Route path="/finance" element={<FinanceLayout />}>
+          <Route index element={<FinanceIndex />} />
+          <Route path="accounts" element={<AccountsSection />} />
+          <Route path="movements" element={<MovementsSection />} />
+          <Route path="products" element={<ProductsSection />} />
+        </Route>
         <Route path="/settings" element={<Settings />} />
         {/* All routes wired; the Wip fallback no longer renders. */}
         <Route path="*" element={<Wip />} />

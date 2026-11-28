@@ -47,18 +47,34 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function Nav() {
+// Sidebar nav: fixed column on desktop, hamburger drawer on mobile.
+function Sidebar() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
+  const logoutForm = (after: () => void) => (
+    <form
+      method="post"
+      action="/api/auth/logout"
+      onSubmit={after}
+    >
+      <button
+        type="submit"
+        className="w-full rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
+      >
+        Log out
+      </button>
+    </form>
+  )
+
   return (
-    <header className="sticky top-0 z-10 border-b bg-background">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-        {/* mobile: hamburger drawer */}
+    <>
+      {/* mobile top bar: hamburger only */}
+      <div className="sticky top-0 z-10 flex h-12 items-center border-b bg-background px-3 sm:hidden">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger
             render={
-              <Button variant="ghost" size="icon" className="-ml-2 sm:hidden" aria-label="Menu">
+              <Button variant="ghost" size="icon" className="-ml-2" aria-label="Menu">
                 <Menu />
               </Button>
             }
@@ -71,55 +87,41 @@ function Nav() {
               <NavLinks onNavigate={() => setOpen(false)} />
             </nav>
             <div className="mt-auto px-2 pb-4">
-              <form
-                method="post"
-                action="/api/auth/logout"
-                onSubmit={() => {
-                  setOpen(false)
-                  navigate("/auth/login")
-                }}
-              >
-                <button
-                  type="submit"
-                  className="w-full rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:text-foreground"
-                >
-                  Log out
-                </button>
-              </form>
+              {logoutForm(() => {
+                setOpen(false)
+                navigate("/auth/login")
+              })}
             </div>
           </SheetContent>
         </Sheet>
-
-        <Link to="/" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+        <Link to="/" className="text-base font-semibold tracking-tight">
           Plushboard
         </Link>
+      </div>
 
-        {/* desktop nav */}
-        <nav className="hidden flex-1 items-center gap-1 overflow-x-auto sm:flex">
+      {/* desktop sidebar */}
+      <aside className="sticky top-0 hidden h-svh w-48 shrink-0 flex-col border-r bg-background sm:flex">
+        <Link
+          to="/"
+          className="px-4 py-5 text-base font-semibold tracking-tight"
+        >
+          Plushboard
+        </Link>
+        <nav className="flex flex-1 flex-col gap-1 px-2">
           <NavLinks />
         </nav>
-
-        <form
-          method="post"
-          action="/api/auth/logout"
-          onSubmit={() => navigate("/auth/login")}
-          className="hidden sm:block"
-        >
-          <button type="submit" className="text-sm text-muted-foreground hover:text-foreground">
-            Log out
-          </button>
-        </form>
-      </div>
-    </header>
+        <div className="px-2 pb-4">{logoutForm(() => navigate("/auth/login"))}</div>
+      </aside>
+    </>
   )
 }
 
 export function Shell() {
   return (
     <OverviewProvider>
-      <div className="min-h-svh">
-        <Nav />
-        <main className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
+      <div className="flex min-h-svh flex-col sm:flex-row">
+        <Sidebar />
+        <main className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
           <Outlet />
         </main>
       </div>

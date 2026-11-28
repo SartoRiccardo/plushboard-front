@@ -15,8 +15,8 @@ export default defineConfig({
     proxy: {
       // /auth/login itself must stay on Vite (the React login screen + HMR);
       // only the real backend auth endpoints are proxied.
-      '/api': 'http://localhost:8000',
-      '/mcp': 'http://localhost:8000',
+      '/api': process.env.BACKEND_URL ?? 'http://localhost:8000',
+      '/mcp': process.env.BACKEND_URL ?? 'http://localhost:8000',
     },
   },
 })
