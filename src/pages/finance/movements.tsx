@@ -96,7 +96,7 @@ function FromMacro(props: { onDone: () => void }) {
                 </Button>
               ))}
               {macros != null && macros.length === 0 && (
-                <p className="text-sm text-muted-foreground">no macros defined</p>
+                <p className="text-sm text-muted-foreground">No macros defined</p>
               )}
             </div>
           </>
@@ -137,7 +137,7 @@ function FromMacro(props: { onDone: () => void }) {
                 Back
               </Button>
               <Button size="sm" onClick={submit} disabled={saving || !ready}>
-                {saving ? "saving…" : "Submit"}
+                {saving ? "Saving…" : "Submit"}
               </Button>
             </DialogFooter>
           </>
@@ -151,10 +151,13 @@ export function MovementsSection() {
   const [ledger, setLedger] = useState<LedgerPage | null>(null)
   const [page, setPage] = useState(1)
   const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState("")
+  const [compact, setCompact] = useState(true)
 
-  const loadLedger = useCallback(async (p: number) => {
+  const loadLedger = useCallback(async (p: number, query: string = "") => {
     try {
-      setLedger(await api<LedgerPage>(`/api/finance/movements?page=${p}&per_page=25`))
+      const qs = query ? `&q=${encodeURIComponent(query)}` : ""
+      setLedger(await api<LedgerPage>(`/api/finance/movements?page=${p}&per_page=25${qs}`))
       setPage(p)
       setError(null)
     } catch (e) {
@@ -163,8 +166,9 @@ export function MovementsSection() {
   }, [])
 
   useEffect(() => {
-    loadLedger(1)
-  }, [loadLedger])
+    const t = setTimeout(() => loadLedger(1, q), 250)
+    return () => clearTimeout(t)
+  }, [loadLedger, q])
 
   // --- add-movement modal ---
   const [open, setOpen] = useState(false)
@@ -234,7 +238,7 @@ export function MovementsSection() {
       setOpen(false)
       setDesc("")
       setLegs([newLeg(), { ...newLeg(), side: "avere" }])
-      await loadLedger(1)
+      await loadLedger(1, q)
     } catch (e) {
       setAddError(detailOf(e))
     } finally {
@@ -244,8 +248,22 @@ export function MovementsSection() {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex justify-end gap-2">
-        <FromMacro onDone={() => loadLedger(1)} />
+      <div className="flex items-center gap-2">
+        <Input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search"
+          className="w-56"
+        />
+        <div className="flex-1" />
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setCompact((v) => !v)}
+        >
+          {compact ? "Compact" : "Detailed"}
+        </Button>
+        <FromMacro onDone={() => loadLedger(1, q)} />
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button size="sm" onClick={openModal}><Plus /> Add Movement</Button>} />
           <DialogContent className="sm:max-w-2xl">
@@ -354,7 +372,7 @@ export function MovementsSection() {
             </div>
             <DialogFooter>
               <Button size="sm" onClick={submit} disabled={saving || !ready}>
-                {saving ? "saving…" : "Submit"}
+                {saving ? "Saving…" : "Submit"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -370,7 +388,7 @@ export function MovementsSection() {
 
       {ledger != null &&
         (ledger.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">no movements yet</p>
+          <p className="text-sm text-muted-foreground">No movements yet</p>
         ) : (
           <>
             <div className="flex flex-col gap-2">
@@ -388,6 +406,7 @@ export function MovementsSection() {
                       {fmtEur(m.eur_amount)}
                     </span>
                   </div>
+                  {!compact && (
                   <div className="mt-1.5 flex flex-col gap-0.5 pl-5">
                     {m.legs.map((l, i) => {
                       // balance effect: dare legs grow dare_increases
@@ -411,18 +430,19 @@ export function MovementsSection() {
                       )
                     })}
                   </div>
+                  )}
                 </div>
               ))}
             </div>
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground tabular-nums">
-                page {ledger.page} of {ledger.pages} · {ledger.total} movements
+                Page {ledger.page} of {ledger.pages} · {ledger.total} movements
               </span>
               <Button
                 variant="ghost"
                 size="xs"
                 disabled={ledger.page <= 1}
-                onClick={() => loadLedger(page - 1)}
+                onClick={() => loadLedger(page - 1, q)}
               >
                 Prev
               </Button>
@@ -430,7 +450,7 @@ export function MovementsSection() {
                 variant="ghost"
                 size="xs"
                 disabled={ledger.page >= ledger.pages}
-                onClick={() => loadLedger(page + 1)}
+                onClick={() => loadLedger(page + 1, q)}
               >
                 Next
               </Button>

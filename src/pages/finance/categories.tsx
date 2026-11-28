@@ -170,7 +170,7 @@ export function CategoriesSection() {
             </div>
             <DialogFooter>
               <Button size="sm" onClick={submit} disabled={saving || !name.trim()}>
-                {saving ? "saving…" : "Submit"}
+                {saving ? "Saving…" : "Submit"}
               </Button>
             </DialogFooter>
           </DialogContent>
