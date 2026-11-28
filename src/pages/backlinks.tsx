@@ -264,7 +264,7 @@ export function Backlinks() {
                   never fetched — use the paid fetch
                 </p>
               ) : series.length === 0 ? (
-                <p className="text-sm text-muted-foreground">no data in range</p>
+                <p className="text-sm text-muted-foreground">No data in range</p>
               ) : (
                 <>
                   <NewLostChart data={series} />
@@ -303,19 +303,19 @@ export function Backlinks() {
               <Input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Discord drop in #plush-chat"
+                placeholder="E.g. Discord drop in #plush-chat"
                 className="max-w-sm"
               />
               <Input
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
-                placeholder="value?"
+                placeholder="Value?"
                 className="w-24"
                 type="number"
                 step="any"
               />
               <Button type="submit" size="sm" disabled={adding || !note.trim()}>
-                {adding ? "adding…" : "Add"}
+                {adding ? "Adding…" : "Add"}
               </Button>
             </form>
             {data.manual.length === 0 ? (

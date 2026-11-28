@@ -223,7 +223,7 @@ export function Traffic() {
           <section className="flex flex-col gap-2">
             <h2 className="text-sm font-medium text-muted-foreground">Sources</h2>
             {data.sources.length === 0 ? (
-              <p className="text-sm text-muted-foreground">no data yet</p>
+              <p className="text-sm text-muted-foreground">No data yet</p>
             ) : (
               <Table>
                 <TableHeader>
@@ -267,7 +267,7 @@ export function Traffic() {
               )}
             </div>
             {data.pages.length === 0 ? (
-              <p className="text-sm text-muted-foreground">no data yet</p>
+              <p className="text-sm text-muted-foreground">No data yet</p>
             ) : (
               <Table>
                 <TableHeader>

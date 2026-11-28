@@ -181,7 +181,7 @@ export function Geo() {
             </CardHeader>
             <CardContent>
               {data.tags.length === 0 ? (
-                <p className="text-sm text-muted-foreground">no tags yet</p>
+                <p className="text-sm text-muted-foreground">No tags yet</p>
               ) : (
                 <TagTable rows={data.tags} />
               )}
@@ -331,7 +331,7 @@ function PlaceholderCard({
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-sm font-medium">{title}</CardTitle>
-          <Badge variant="outline">no key</Badge>
+          <Badge variant="outline">No key</Badge>
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

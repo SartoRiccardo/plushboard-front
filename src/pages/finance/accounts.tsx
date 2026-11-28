@@ -210,7 +210,7 @@ export function AccountsSection() {
                 onChange={(e) => setCategoryId(e.target.value ? Number(e.target.value) : null)}
                 aria-label="Category"
               >
-                <option value="">no category</option>
+                <option value="">No category</option>
                 {(categories ?? []).map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
@@ -247,12 +247,12 @@ export function AccountsSection() {
       )}
 
       {accounts != null && accounts.length > 0 && (
-        <Table>
+        <Table className="table-fixed text-[13px] sm:text-sm">
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
-              <TableHead className="text-right">Balance</TableHead>
-              <TableHead />
+              <TableHead className="w-28 text-right sm:w-32">Balance</TableHead>
+              <TableHead className="w-9" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -298,7 +298,7 @@ export function AccountsSection() {
                   }}
                   className={dragging === a.id ? "opacity-40" : "cursor-grab"}
                 >
-                  <TableCell className="font-medium">
+                  <TableCell className="truncate px-1.5 font-medium sm:px-2">
                     {a.name}
                     {!a.dare_increases && (
                       <TooltipProvider>
@@ -315,18 +315,18 @@ export function AccountsSection() {
                       </TooltipProvider>
                     )}
                     {a.description && (
-                      <div className="text-xs font-normal text-muted-foreground">
+                      <div className="truncate text-xs font-normal text-muted-foreground">
                         {a.description}
                       </div>
                     )}
                   </TableCell>
                   <TableCell
-                    className="text-right font-medium tabular-nums"
+                    className="whitespace-nowrap px-1.5 text-right font-medium tabular-nums sm:px-2"
                     style={a.balance < 0 ? { color: "#d03b3b" } : undefined}
                   >
                     {fmtEur(a.balance)}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="w-9 px-0 text-right">
                     {(a.dare_sum !== 0 || a.avere_sum !== 0) ? null : (
                       <Button
                         variant="ghost"
@@ -417,7 +417,7 @@ function AccountMappings() {
                   put({ ...mapping, [key]: e.target.value ? Number(e.target.value) : null })
                 }
               >
-                <option value="">not set</option>
+                <option value="">Not set</option>
                 {(accounts ?? []).map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}

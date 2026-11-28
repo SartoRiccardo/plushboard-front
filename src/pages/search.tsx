@@ -220,7 +220,7 @@ export function Search() {
                   unit="clicks"
                 />
               ) : (
-                <p className="text-sm text-muted-foreground">no data yet</p>
+                <p className="text-sm text-muted-foreground">No data yet</p>
               )}
             </CardContent>
           </Card>
@@ -242,7 +242,7 @@ export function Search() {
 
 function QueryTable({ rows }: { rows: QueryRow[] }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">no queries yet</p>
+    return <p className="text-sm text-muted-foreground">No queries yet</p>
   }
   return (
     <Table>
@@ -312,7 +312,7 @@ function IndexIcon({ row }: { row: PageRow }) {
 
 function PageTable({ rows }: { rows: PageRow[] }) {
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">no pages yet</p>
+    return <p className="text-sm text-muted-foreground">No pages yet</p>
   }
   return (
     <Table>

@@ -375,7 +375,7 @@ function SpendTable() {
   if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        no paid calls yet — every DataForSEO button press lands here with its cost
+        No paid calls yet — every DataForSEO button press lands here with its cost
       </p>
     )
   }

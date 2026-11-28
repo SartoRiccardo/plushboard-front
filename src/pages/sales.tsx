@@ -164,7 +164,7 @@ export function Sales() {
                 <Input
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
-                  placeholder="order value, $"
+                  placeholder="Order value, $"
                   type="number"
                   step="any"
                   min="0"
@@ -173,11 +173,11 @@ export function Sales() {
                 <Input
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="note — e.g. Etsy crosspost, gift wrap"
+                  placeholder="Note — e.g. Etsy crosspost, gift wrap"
                   className="max-w-sm"
                 />
                 <Button type="submit" size="sm" disabled={adding || !value.trim()}>
-                  {adding ? "adding…" : "Log order"}
+                  {adding ? "Adding…" : "Log order"}
                 </Button>
               </form>
             </CardContent>
@@ -192,7 +192,7 @@ export function Sales() {
                 <DailyBarChart data={stats.daily} valueKey="sales" unit="$" height={180} />
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  no orders logged yet — first sale lands here
+                  No orders logged yet — first sale lands here
                 </p>
               )}
             </CardContent>

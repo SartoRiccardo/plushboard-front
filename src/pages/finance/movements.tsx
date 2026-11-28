@@ -1,10 +1,33 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDown, ArrowUp } from "lucide-react"
+import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
-import { fmtDate } from "@/lib/format"
-import { detailOf, fmtEur, type LedgerPage } from "./shared"
+import { fmtDate, romeToday } from "@/lib/format"
+import { detailOf, fmtEur, selectCls, type Account, type LedgerPage } from "./shared"
+
+interface LegRow {
+  account_id: string
+  side: "dare" | "avere"
+  amount: string
+  currency: "EUR" | "USD"
+}
+
+const newLeg = (): LegRow => ({
+  account_id: "",
+  side: "dare",
+  amount: "",
+  currency: "EUR",
+})
 
 export function MovementsSection() {
   const [ledger, setLedger] = useState<LedgerPage | null>(null)
@@ -25,8 +48,200 @@ export function MovementsSection() {
     loadLedger(1)
   }, [loadLedger])
 
+  // --- add-movement modal ---
+  const [open, setOpen] = useState(false)
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [date, setDate] = useState(romeToday())
+  const [desc, setDesc] = useState("")
+  const [legs, setLegs] = useState<LegRow[]>([newLeg(), { ...newLeg(), side: "avere" }])
+  const [saving, setSaving] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
+
+  const openModal = async () => {
+    setAddError(null)
+    setOpen(true)
+    if (accounts.length === 0) {
+      try {
+        const d = await api<{ accounts: Account[] }>("/api/finance/overview")
+        setAccounts(d.accounts)
+      } catch (e) {
+        setAddError(detailOf(e))
+      }
+    }
+  }
+
+  const setLeg = (i: number, patch: Partial<LegRow>) =>
+    setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+
+  const removeLeg = (i: number) =>
+    setLegs((ls) => (ls.length > 2 ? ls.filter((_, j) => j !== i) : ls))
+
+  // balance must hold PER currency: Σ dare == Σ avere in EUR and in USD
+  const imbalance = (() => {
+    const sums: Record<string, { dare: number; avere: number }> = {}
+    for (const l of legs) {
+      const amt = Number(l.amount)
+      if (!(amt > 0)) continue
+      sums[l.currency] ??= { dare: 0, avere: 0 }
+      sums[l.currency][l.side] += amt
+    }
+    return Object.entries(sums)
+      .filter(([, s]) => Math.abs(s.dare - s.avere) > 0.01)
+      .map(([cur, s]) => `${cur}: dare ${s.dare.toFixed(2)} ≠ avere ${s.avere.toFixed(2)}`)
+  })()
+
+  const ready =
+    date !== "" &&
+    legs.every((l) => l.account_id && Number(l.amount) > 0) &&
+    imbalance.length === 0
+
+  const submit = async () => {
+    if (!ready) return
+    setSaving(true)
+    setAddError(null)
+    try {
+      await api("/api/finance/movements/multi", {
+        method: "POST",
+        body: JSON.stringify({
+          date,
+          description: desc.trim() || undefined,
+          legs: legs.map((l) => ({
+            account_id: Number(l.account_id),
+            side: l.side,
+            amount: Number(l.amount),
+            currency: l.currency,
+          })),
+        }),
+      })
+      setOpen(false)
+      setDesc("")
+      setLegs([newLeg(), { ...newLeg(), side: "avere" }])
+      await loadLedger(1)
+    } catch (e) {
+      setAddError(detailOf(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <section className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger render={<Button size="sm" onClick={openModal}><Plus /> Add Movement</Button>} />
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Add movement</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <div className="flex gap-2">
+                <Input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-40"
+                />
+                <Input
+                  value={desc}
+                  onChange={(e) => setDesc(e.target.value)}
+                  placeholder="name"
+                  className="flex-1"
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <div className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] gap-2 text-xs text-muted-foreground">
+                  <span>Account</span>
+                  <span>Side</span>
+                  <span>Amount</span>
+                  <span>Currency</span>
+                </div>
+                {legs.map((l, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] items-center gap-2">
+                    <select
+                      className={selectCls + " min-w-0"}
+                      value={l.account_id}
+                      onChange={(e) => setLeg(i, { account_id: e.target.value })}
+                      aria-label="Account"
+                    >
+                      <option value="">Account…</option>
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={selectCls}
+                      value={l.side}
+                      onChange={(e) => setLeg(i, { side: e.target.value as "dare" | "avere" })}
+                      aria-label="Side"
+                    >
+                      <option value="dare">Dare</option>
+                      <option value="avere">Avere</option>
+                    </select>
+                    <Input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={l.amount}
+                      onChange={(e) => setLeg(i, { amount: e.target.value })}
+                      placeholder="0.00"
+                      className="min-w-0"
+                    />
+                    <select
+                      className={selectCls}
+                      value={l.currency}
+                      onChange={(e) => setLeg(i, { currency: e.target.value as "EUR" | "USD" })}
+                      aria-label="Currency"
+                    >
+                      <option value="EUR">EUR</option>
+                      <option value="USD">USD</option>
+                    </select>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label="Remove leg"
+                      disabled={legs.length <= 2}
+                      onClick={() => removeLeg(i)}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                ))}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setLegs((ls) => [...ls, newLeg()])}
+                >
+                  <Plus /> Add leg
+                </Button>
+              </div>
+              {imbalance.length > 0 && (
+                <Alert variant="destructive">
+                  <AlertTitle>Unbalanced</AlertTitle>
+                  <AlertDescription>
+                    {imbalance.join(" · ")} — dare and avere must be equal per
+                    currency.
+                  </AlertDescription>
+                </Alert>
+              )}
+              {addError && (
+                <Alert variant="destructive">
+                  <AlertTitle>Could not save</AlertTitle>
+                  <AlertDescription>{addError}</AlertDescription>
+                </Alert>
+              )}
+            </div>
+            <DialogFooter>
+              <Button size="sm" onClick={submit} disabled={saving || !ready}>
+                {saving ? "saving…" : "Submit"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
       {error && (
         <Alert variant="destructive">
           <AlertTitle>Could not load</AlertTitle>

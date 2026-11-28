@@ -241,10 +241,10 @@ export function Keywords() {
           <Input
             value={addKw}
             onChange={(e) => setAddKw(e.target.value)}
-            placeholder="keyword to track"
+            placeholder="Keyword to track"
           />
           <Button type="submit" size="sm" disabled={adding || !addKw.trim()}>
-            {adding ? "adding…" : "Add"}
+            {adding ? "Adding…" : "Add"}
           </Button>
         </form>
       </section>
@@ -264,7 +264,7 @@ export function Keywords() {
           <Input
             value={ideaKw}
             onChange={(e) => setIdeaKw(e.target.value)}
-            placeholder="seed keyword, e.g. anime plush"
+            placeholder="Seed keyword, e.g. anime plush"
             className="max-w-xs"
           />
           <Button type="submit" size="sm" disabled={ideaBusy}>
@@ -282,7 +282,7 @@ export function Keywords() {
         )}
         {ideas != null &&
           (ideas.length === 0 ? (
-            <p className="text-sm text-muted-foreground">no ideas returned</p>
+            <p className="text-sm text-muted-foreground">No ideas returned</p>
           ) : (
             <IdeasTable
               ideas={ideas}
@@ -462,7 +462,7 @@ function IdeasTable({
                   {isTracked
                     ? "tracked ✓"
                     : tracking === i.keyword
-                      ? "adding…"
+                      ? "Adding…"
                       : "Track"}
                 </Button>
               </TableCell>
