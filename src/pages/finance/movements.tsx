@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDown, ArrowUp, Plus, X } from "lucide-react"
+import { ArrowDown, ArrowUp, Plus, Wand2, X } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -28,6 +28,122 @@ const newLeg = (): LegRow => ({
   amount: "",
   currency: "EUR",
 })
+
+interface Macro {
+  id: number
+  name: string
+  description_template: string
+  inputs: { name: string; kind: "text" | "money_usd" | "money_eur" }[]
+}
+
+// Pick a macro, fill its inputs, book the movement.
+function FromMacro(props: { onDone: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [macros, setMacros] = useState<Macro[] | null>(null)
+  const [picked, setPicked] = useState<Macro | null>(null)
+  const [date, setDate] = useState(romeToday())
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setPicked(null)
+    setError(null)
+    setMacros(await api<Macro[]>("/api/finance/macros"))
+  }, [])
+
+  const ready =
+    date !== "" &&
+    (picked?.inputs ?? []).every((i) => (values[i.name] ?? "").trim() !== "")
+
+  const submit = async () => {
+    if (!picked || !ready) return
+    setSaving(true)
+    setError(null)
+    try {
+      await api(`/api/finance/macros/${picked.id}/run`, {
+        method: "POST",
+        body: JSON.stringify({ date, inputs: values }),
+      })
+      setOpen(false)
+      props.onDone()
+    } catch (e) {
+      setError(detailOf(e))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) load() }}>
+      <DialogTrigger render={<Button size="sm" variant="outline"><Wand2 /> From macro</Button>} />
+      <DialogContent>
+        {!picked ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Pick a macro</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-1.5">
+              {macros?.map((m) => (
+                <Button
+                  key={m.id}
+                  variant="outline"
+                  className="justify-start"
+                  onClick={() => { setPicked(m); setValues({}) }}
+                >
+                  {m.name}
+                </Button>
+              ))}
+              {macros != null && macros.length === 0 && (
+                <p className="text-sm text-muted-foreground">no macros defined</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle>{picked.name}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-44"
+              />
+              {picked.inputs.map((i) => (
+                <Input
+                  key={i.name}
+                  type={i.kind === "text" ? "text" : "number"}
+                  step={i.kind === "text" ? undefined : "any"}
+                  min={i.kind === "text" ? undefined : "0"}
+                  value={values[i.name] ?? ""}
+                  onChange={(e) => setValues((v) => ({ ...v, [i.name]: e.target.value }))}
+                  placeholder={i.kind === "text" ? i.name
+                    : `${i.name.replace(/_(usd|eur)$/, "")} ${i.kind === "money_usd" ? "$" : "€"}`}
+                />
+              ))}
+              {error && (
+                <Alert variant="destructive">
+                  <AlertTitle>Could not save</AlertTitle>
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+            </div>
+            <DialogFooter>
+              <Button variant="ghost" size="sm" onClick={() => setPicked(null)}>
+                Back
+              </Button>
+              <Button size="sm" onClick={submit} disabled={saving || !ready}>
+                {saving ? "saving…" : "Submit"}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 export function MovementsSection() {
   const [ledger, setLedger] = useState<LedgerPage | null>(null)
@@ -126,7 +242,8 @@ export function MovementsSection() {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <FromMacro onDone={() => loadLedger(1)} />
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger render={<Button size="sm" onClick={openModal}><Plus /> Add Movement</Button>} />
           <DialogContent className="sm:max-w-2xl">
