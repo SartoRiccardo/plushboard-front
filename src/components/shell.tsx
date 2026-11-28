@@ -26,21 +26,22 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     )
   return (
     <>
-      {NAV.filter((i) => !i.wip).map((item) => (
-        <NavLink
-          key={item.path}
-          to={item.path}
-          onClick={onNavigate}
-          className={linkCls()}
-          title={item.source ? sources[item.source]?.error ?? undefined : undefined}
-        >
-          {item.label}
-        </NavLink>
-      ))}
-      <div className="mt-3 mb-1 px-2.5 text-[10px] font-medium tracking-wider text-muted-foreground/60 uppercase">
-        WIP
-      </div>
-      {NAV.filter((i) => i.wip).map((item) => {
+      {NAV.map((item) => {
+        if (!item.path) {
+          // section label — not clickable
+          return (
+            <div
+              key={item.label}
+              className={cn(
+                "px-2.5 text-[10px] font-medium tracking-wider uppercase",
+                "mt-3 first:mt-1 text-muted-foreground/60",
+                item.wip && "text-muted-foreground/60",
+              )}
+            >
+              {item.label}
+            </div>
+          )
+        }
         const sid = item.source
         const info = sid ? sources[sid] : undefined
         const status: SourceStatus = info ? info.status : "never"
@@ -50,7 +51,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             to={item.path}
             end={item.path === "/"}
             onClick={onNavigate}
-            className={linkCls(true)}
+            className={cn(linkCls(item.wip), item.path?.startsWith("/finance/") && "pl-5")}
             title={info?.error ?? undefined}
           >
             {item.label}
