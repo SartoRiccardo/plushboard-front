@@ -361,7 +361,8 @@ export function AccountsSection() {
 const MAPPING_LABELS: { key: string; label: string }[] = [
   { key: "stripe_dare", label: "Stripe payout" },
   { key: "paypal_dare", label: "PayPal payout" },
-  { key: "sales_avere", label: "Sale credit" },
+  { key: "stripe_avere", label: "Stripe sale credit" },
+  { key: "paypal_avere", label: "PayPal sale credit" },
   { key: "kofi_avere", label: "Ko-fi tip credit" },
 ]
 
