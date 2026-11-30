@@ -1,9 +1,9 @@
 import { useMemo } from "react"
 import {
-  Area,
-  AreaChart,
   CartesianGrid,
   Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,11 +18,11 @@ export interface BalancePoint {
 
 // Colors from the validated categorical palette (dataviz reference): fixed
 // slot per in-category position, light/dark steps via CSS vars (index.css).
-// fill/stroke take var() directly, so dark mode swaps without re-render.
+// stroke takes var() directly, so dark mode swaps without re-render.
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8]
 
-// Stacked area of each account's balance over time. Negative balances stack
-// downward from zero (diverging), positive upward — watch the axis sign.
+// One line per account balance over time. Lines (not stacked areas):
+// balances cross zero, and stacked fills get ambiguous around a zero axis.
 export function CategoryChart(props: {
   accounts: { id: number; name: string }[]
   points: BalancePoint[]
@@ -36,7 +36,7 @@ export function CategoryChart(props: {
   return (
     <div className="cat-chart h-48 w-full pr-2 text-xs">
       <ResponsiveContainer>
-        <AreaChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 8 }}>
+        <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 8 }}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           <XAxis
             dataKey="date"
@@ -69,24 +69,19 @@ export function CategoryChart(props: {
             }}
           />
           <Legend iconType="plainline" wrapperStyle={{ fontSize: 11 }} />
-          {accounts.map((a, i) => {
-            const color = `var(--series-${SLOTS[i % SLOTS.length]})`
-            return (
-              <Area
-                key={a.id}
-                type="monotone"
-                dataKey={`b${a.id}`}
-                name={a.name}
-                stackId="bal"
-                stroke={color}
-                fill={color}
-                fillOpacity={0.55}
-                strokeWidth={1.5}
-                isAnimationActive={false}
-              />
-            )
-          })}
-        </AreaChart>
+          {accounts.map((a, i) => (
+            <Line
+              key={a.id}
+              type="monotone"
+              dataKey={`b${a.id}`}
+              name={a.name}
+              stroke={`var(--series-${SLOTS[i % SLOTS.length]})`}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          ))}
+        </LineChart>
       </ResponsiveContainer>
     </div>
   )
