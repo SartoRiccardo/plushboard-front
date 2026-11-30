@@ -1,36 +1,10 @@
-import { NavLink, Navigate, Outlet } from "react-router-dom"
-import { cn } from "@/lib/utils"
+import { Navigate, Outlet } from "react-router-dom"
 
-// /finance layout: title + sub-nav; the sections are real routes.
-const SUB = [
-  { label: "Accounts", path: "accounts" },
-  { label: "Movements", path: "movements" },
-  { label: "Products", path: "products" },
-  { label: "Categories", path: "categories" },
-]
-
+// /finance layout; sections live in the sidebar, these are real routes.
 export function FinanceLayout() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <h1 className="text-lg font-semibold">Finance</h1>
-        <nav className="flex gap-1">
-          {SUB.map((s) => (
-            <NavLink
-              key={s.path}
-              to={`/finance/${s.path}`}
-              className={({ isActive }) =>
-                cn(
-                  "rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground",
-                  isActive && "bg-muted text-foreground",
-                )
-              }
-            >
-              {s.label}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
+      <h1 className="text-lg font-semibold">Finance</h1>
       <Outlet />
     </div>
   )

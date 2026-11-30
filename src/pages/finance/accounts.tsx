@@ -23,6 +23,7 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { api } from "@/lib/api"
 import { CategoryIcon } from "@/lib/category-icons"
+import { CategoryChart, type BalancePoint } from "./category-chart"
 import { DeleteConfirm } from "./delete-confirm"
 import { detailOf, fmtEur, type Account } from "./shared"
 
@@ -58,16 +59,19 @@ function groups(
 export function AccountsSection() {
   const [accounts, setAccounts] = useState<Account[] | null>(null)
   const [categories, setCategories] = useState<Category[] | null>(null)
+  const [points, setPoints] = useState<BalancePoint[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const [data, cats] = await Promise.all([
+      const [data, cats, bot] = await Promise.all([
         api<{ accounts: Account[] }>("/api/finance/overview"),
         api<Category[]>("/api/finance/categories"),
+        api<{ points: BalancePoint[] }>("/api/finance/balances-over-time"),
       ])
       setAccounts(data.accounts)
       setCategories(cats)
+      setPoints(bot.points)
       setLoadError(null)
     } catch (e) {
       setLoadError(detailOf(e))
@@ -340,6 +344,14 @@ export function AccountsSection() {
                   </TableCell>
                 </TableRow>
               )),
+              <TableRow key={`chart-${cat ? cat.id : "none"}`} className="hover:bg-transparent">
+                <TableCell colSpan={3} className="bg-muted/25 px-2 pb-3 pt-2">
+                  <CategoryChart
+                    accounts={rows.map(({ id, name }) => ({ id, name }))}
+                    points={points}
+                  />
+                </TableCell>
+              </TableRow>,
             ])}
           </TableBody>
         </Table>
