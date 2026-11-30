@@ -284,6 +284,14 @@ export function AccountsSection() {
                   </span>
                 </TableCell>
               </TableRow>,
+              <TableRow key={`chart-${cat ? cat.id : "none"}`} className="hover:bg-transparent">
+                <TableCell colSpan={3} className="bg-muted/25 px-2 pb-3 pt-2">
+                  <CategoryChart
+                    accounts={rows.map(({ id, name }) => ({ id, name }))}
+                    points={points}
+                  />
+                </TableCell>
+              </TableRow>,
               ...rows.map((a) => (
                 <TableRow
                   key={a.id}
@@ -344,14 +352,6 @@ export function AccountsSection() {
                   </TableCell>
                 </TableRow>
               )),
-              <TableRow key={`chart-${cat ? cat.id : "none"}`} className="hover:bg-transparent">
-                <TableCell colSpan={3} className="bg-muted/25 px-2 pb-3 pt-2">
-                  <CategoryChart
-                    accounts={rows.map(({ id, name }) => ({ id, name }))}
-                    points={points}
-                  />
-                </TableCell>
-              </TableRow>,
             ])}
           </TableBody>
         </Table>
