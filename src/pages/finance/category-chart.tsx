@@ -29,7 +29,14 @@ export function CategoryChart(props: {
 }) {
   const { accounts, points } = props
   const data = useMemo(
-    () => (points.length > 1 ? points : []),
+    () =>
+      points.length > 1
+        ? points.map((p) => ({
+            ...p,
+            // real time axis: proportional dates, not one slot per movement
+            t: new Date(`${p.date}T12:00:00Z`).getTime(),
+          }))
+        : [],
     [points],
   )
   if (accounts.length === 0 || data.length === 0) return null
@@ -39,11 +46,19 @@ export function CategoryChart(props: {
         <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 8 }}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           <XAxis
-            dataKey="date"
+            dataKey="t"
+            type="number"
+            scale="time"
+            domain={["dataMin", "dataMax"]}
             tickLine={false}
             axisLine={false}
-            minTickGap={48}
             tick={{ fill: "var(--chart-muted)", fontSize: 11 }}
+            tickFormatter={(t: number) =>
+              new Date(t).toLocaleDateString("en-US", {
+                month: "short",
+                year: "2-digit",
+              })
+            }
           />
           <YAxis
             tickLine={false}
@@ -60,7 +75,7 @@ export function CategoryChart(props: {
           />
           <Tooltip
             formatter={(v) => fmtEur(Number(v))}
-            labelFormatter={(l) => `Until ${l}`}
+            labelFormatter={(l) => `Until ${new Date(Number(l)).toLocaleDateString("en-US")}`}
             contentStyle={{
               background: "var(--chart-surface)",
               border: "1px solid var(--chart-grid)",
@@ -72,7 +87,8 @@ export function CategoryChart(props: {
           {accounts.map((a, i) => (
             <Line
               key={a.id}
-              type="monotone"
+              // balance holds constant between movement dates
+              type="stepAfter"
               dataKey={`b${a.id}`}
               name={a.name}
               stroke={`var(--series-${SLOTS[i % SLOTS.length]})`}
