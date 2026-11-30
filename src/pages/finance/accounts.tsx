@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowDownRight, Map, Plus, Trash2 } from "lucide-react"
+import { ArrowDownRight, ChartArea, Map, Plus, Trash2 } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { BoxedCheckbox } from "@/components/ui/checkbox"
@@ -32,6 +32,7 @@ interface Category {
   name: string
   icon: string
   sort_order: number
+  show_graph: number
 }
 
 // helpers for the DnD order persistence: the flat list order is what gets
@@ -126,6 +127,22 @@ export function AccountsSection() {
     const moved = { ...dragged, category_id: categoryId }
     persistOrder([...accounts.filter((a) => a.id !== dragging), moved])
     setDragging(null)
+  }
+
+  // per-category graph on/off (button in the category header)
+  const toggleGraph = async (cat: Category) => {
+    const next = cat.show_graph ? 0 : 1
+    setCategories((cs) =>
+      (cs ?? []).map((c) => (c.id === cat.id ? { ...c, show_graph: next } : c)))
+    try {
+      await api(`/api/finance/categories/${cat.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ show_graph: next }),
+      })
+    } catch (e) {
+      setLoadError(detailOf(e))
+      load()
+    }
   }
 
   // --- add-account dialog ---
@@ -281,17 +298,45 @@ export function AccountsSection() {
                     )}
                     {cat ? cat.name : "Uncategorized"}
                     <span className="text-xs font-normal">({rows.length})</span>
+                    {cat && (
+                      <span className="ml-auto inline-flex">
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={`${cat.show_graph ? "Disable" : "Enable"} graph for ${cat.name}`}
+                                  className={cat.show_graph
+                                    ? "text-foreground"
+                                    : "text-muted-foreground/40"}
+                                  onClick={() => toggleGraph(cat)}
+                                >
+                                  <ChartArea />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent>
+                              {cat.show_graph ? "Graph on" : "Graph off"}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </span>
+                    )}
                   </span>
                 </TableCell>
               </TableRow>,
-              <TableRow key={`chart-${cat ? cat.id : "none"}`} className="hover:bg-transparent">
-                <TableCell colSpan={3} className="bg-muted/25 px-2 pb-3 pt-2">
-                  <CategoryChart
-                    accounts={rows.map(({ id, name }) => ({ id, name }))}
-                    points={points}
-                  />
-                </TableCell>
-              </TableRow>,
+              cat && !!cat.show_graph && (
+                <TableRow key={`chart-${cat.id}`} className="hover:bg-transparent">
+                  <TableCell colSpan={3} className="bg-muted/25 px-2 pb-3 pt-2">
+                    <CategoryChart
+                      accounts={rows.map(({ id, name }) => ({ id, name }))}
+                      points={points}
+                    />
+                  </TableCell>
+                </TableRow>
+              ),
               ...rows.map((a) => (
                 <TableRow
                   key={a.id}
