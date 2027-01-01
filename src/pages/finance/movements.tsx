@@ -369,13 +369,15 @@ function MovementForm(props: { edit: Movement | null; onDone: () => void }) {
           {saving ? "Saving…" : "Submit"}
         </Button>
       </DialogFooter>
-      <DeleteConfirm
-        label={props.edit?.description ?? `movement #${props.edit?.id}`}
-        description="The movement and all its legs will be removed from the ledger."
-        deleting={saving}
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={remove}
-      />
+      {confirmDelete && (
+        <DeleteConfirm
+          label={props.edit?.description ?? `movement #${props.edit?.id}`}
+          description="The movement and all its legs will be removed from the ledger."
+          deleting={saving}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={remove}
+        />
+      )}
     </>
   )
 }
