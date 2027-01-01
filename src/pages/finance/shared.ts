@@ -14,7 +14,9 @@ export interface Account {
 
 export interface MovementLeg {
   account: string
+  account_id: number
   side: "dare" | "avere"
+  amount: number
   dare_increases: boolean
   eur_amount: number
 }

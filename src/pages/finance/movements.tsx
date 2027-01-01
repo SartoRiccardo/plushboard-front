@@ -13,7 +13,17 @@ import {
 import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
 import { fmtDate, romeToday } from "@/lib/format"
-import { detailOf, fmtEur, selectCls, type Account, type LedgerPage } from "./shared"
+import {
+  DeleteConfirm,
+} from "@/pages/finance/delete-confirm"
+import {
+  detailOf,
+  fmtEur,
+  selectCls,
+  type Account,
+  type LedgerPage,
+  type Movement,
+} from "./shared"
 
 interface LegRow {
   account_id: string
@@ -147,50 +157,30 @@ function FromMacro(props: { onDone: () => void }) {
   )
 }
 
-export function MovementsSection() {
-  const [ledger, setLedger] = useState<LedgerPage | null>(null)
-  const [page, setPage] = useState(1)
+// Shared add/edit form. Lives inside DialogContent, which unmounts on close —
+// so state resets fresh on every open, prefilled when props.edit is set.
+function MovementForm(props: { edit: Movement | null; onDone: () => void }) {
+  const [accounts, setAccounts] = useState<Account[]>([])
+  const [date, setDate] = useState(props.edit?.date ?? romeToday())
+  const [desc, setDesc] = useState(props.edit?.description ?? "")
+  const [legs, setLegs] = useState<LegRow[]>(() =>
+    props.edit
+      ? props.edit.legs.map((l) => ({
+          account_id: String(l.account_id),
+          side: l.side,
+          amount: String(l.amount),
+          currency: props.edit!.currency,
+        }))
+      : [newLeg(), { ...newLeg(), side: "avere" }])
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [q, setQ] = useState("")
-  const [compact, setCompact] = useState(true)
-
-  const loadLedger = useCallback(async (p: number, query: string = "") => {
-    try {
-      const qs = query ? `&q=${encodeURIComponent(query)}` : ""
-      setLedger(await api<LedgerPage>(`/api/finance/movements?page=${p}&per_page=25${qs}`))
-      setPage(p)
-      setError(null)
-    } catch (e) {
-      setError(detailOf(e))
-    }
-  }, [])
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   useEffect(() => {
-    const t = setTimeout(() => loadLedger(1, q), 250)
-    return () => clearTimeout(t)
-  }, [loadLedger, q])
-
-  // --- add-movement modal ---
-  const [open, setOpen] = useState(false)
-  const [accounts, setAccounts] = useState<Account[]>([])
-  const [date, setDate] = useState(romeToday())
-  const [desc, setDesc] = useState("")
-  const [legs, setLegs] = useState<LegRow[]>([newLeg(), { ...newLeg(), side: "avere" }])
-  const [saving, setSaving] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
-
-  const openModal = async () => {
-    setAddError(null)
-    setOpen(true)
-    if (accounts.length === 0) {
-      try {
-        const d = await api<{ accounts: Account[] }>("/api/finance/overview")
-        setAccounts(d.accounts)
-      } catch (e) {
-        setAddError(detailOf(e))
-      }
-    }
-  }
+    api<{ accounts: Account[] }>("/api/finance/overview")
+      .then((d) => setAccounts(d.accounts))
+      .catch((e) => setError(detailOf(e)))
+  }, [])
 
   const setLeg = (i: number, patch: Partial<LegRow>) =>
     setLegs((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)))
@@ -220,30 +210,210 @@ export function MovementsSection() {
   const submit = async () => {
     if (!ready) return
     setSaving(true)
-    setAddError(null)
+    setError(null)
     try {
-      await api("/api/finance/movements/multi", {
-        method: "POST",
-        body: JSON.stringify({
-          date,
-          description: desc.trim() || undefined,
-          legs: legs.map((l) => ({
-            account_id: Number(l.account_id),
-            side: l.side,
-            amount: Number(l.amount),
-            currency: l.currency,
-          })),
-        }),
+      const body = JSON.stringify({
+        date,
+        description: desc.trim() || undefined,
+        legs: legs.map((l) => ({
+          account_id: Number(l.account_id),
+          side: l.side,
+          amount: Number(l.amount),
+          currency: l.currency,
+        })),
       })
-      setOpen(false)
-      setDesc("")
-      setLegs([newLeg(), { ...newLeg(), side: "avere" }])
-      await loadLedger(1, q)
+      await api(
+        props.edit ? `/api/finance/movements/${props.edit.id}` : "/api/finance/movements/multi",
+        { method: props.edit ? "PUT" : "POST", body },
+      )
+      props.onDone()
     } catch (e) {
-      setAddError(detailOf(e))
+      setError(detailOf(e))
     } finally {
       setSaving(false)
     }
+  }
+
+  const remove = async () => {
+    if (!props.edit) return
+    setSaving(true)
+    setError(null)
+    try {
+      await api(`/api/finance/movements/${props.edit.id}`, { method: "DELETE" })
+      props.onDone()
+    } catch (e) {
+      setError(detailOf(e))
+      setConfirmDelete(false)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{props.edit ? "Edit movement" : "Add movement"}</DialogTitle>
+      </DialogHeader>
+      <div className="flex flex-col gap-3">
+        <div className="flex gap-2">
+          <Input
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            className="w-40"
+          />
+          <Input
+            value={desc}
+            onChange={(e) => setDesc(e.target.value)}
+            placeholder="name"
+            className="flex-1"
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] gap-2 text-xs text-muted-foreground">
+            <span>Account</span>
+            <span>Side</span>
+            <span>Amount</span>
+            <span>Currency</span>
+          </div>
+          {legs.map((l, i) => (
+            <div key={i} className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] items-center gap-2">
+              <select
+                className={selectCls + " min-w-0"}
+                value={l.account_id}
+                onChange={(e) => setLeg(i, { account_id: e.target.value })}
+                aria-label="Account"
+              >
+                <option value="">Account…</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={selectCls}
+                value={l.side}
+                onChange={(e) => setLeg(i, { side: e.target.value as "dare" | "avere" })}
+                aria-label="Side"
+              >
+                <option value="dare">Dare</option>
+                <option value="avere">Avere</option>
+              </select>
+              <Input
+                type="number"
+                step="any"
+                min="0"
+                value={l.amount}
+                onChange={(e) => setLeg(i, { amount: e.target.value })}
+                placeholder="0.00"
+                className="min-w-0"
+              />
+              <select
+                className={selectCls}
+                value={l.currency}
+                onChange={(e) => setLeg(i, { currency: e.target.value as "EUR" | "USD" })}
+                aria-label="Currency"
+              >
+                <option value="EUR">EUR</option>
+                <option value="USD">USD</option>
+              </select>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Remove leg"
+                disabled={legs.length <= 2}
+                onClick={() => removeLeg(i)}
+              >
+                <X />
+              </Button>
+            </div>
+          ))}
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => setLegs((ls) => [...ls, newLeg()])}
+          >
+            <Plus /> Add leg
+          </Button>
+        </div>
+        {imbalance.length > 0 && (
+          <Alert variant="destructive">
+            <AlertTitle>Unbalanced</AlertTitle>
+            <AlertDescription>
+              {imbalance.join(" · ")} — dare and avere must be equal per
+              currency.
+            </AlertDescription>
+          </Alert>
+        )}
+        {error && (
+          <Alert variant="destructive">
+            <AlertTitle>Could not save</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        )}
+      </div>
+      <DialogFooter>
+        {props.edit && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mr-auto text-destructive"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete
+          </Button>
+        )}
+        <Button size="sm" onClick={submit} disabled={saving || !ready}>
+          {saving ? "Saving…" : "Submit"}
+        </Button>
+      </DialogFooter>
+      <DeleteConfirm
+        label={props.edit?.description ?? `movement #${props.edit?.id}`}
+        description="The movement and all its legs will be removed from the ledger."
+        deleting={saving}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={remove}
+      />
+    </>
+  )
+}
+
+export function MovementsSection() {
+  const [ledger, setLedger] = useState<LedgerPage | null>(null)
+  const [page, setPage] = useState(1)
+  const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState("")
+  const [compact, setCompact] = useState(true)
+
+  const loadLedger = useCallback(async (p: number, query: string = "") => {
+    try {
+      const qs = query ? `&q=${encodeURIComponent(query)}` : ""
+      setLedger(await api<LedgerPage>(`/api/finance/movements?page=${p}&per_page=25${qs}`))
+      setPage(p)
+      setError(null)
+    } catch (e) {
+      setError(detailOf(e))
+    }
+  }, [])
+
+  useEffect(() => {
+    const t = setTimeout(() => loadLedger(1, q), 250)
+    return () => clearTimeout(t)
+  }, [loadLedger, q])
+
+  // --- add / edit modal ---
+  const [open, setOpen] = useState(false)
+  const [edit, setEdit] = useState<Movement | null>(null)
+
+  const openAdd = () => { setEdit(null); setOpen(true) }
+  const openEdit = (m: Movement) => { setEdit(m); setOpen(true) }
+
+  const onDone = () => {
+    setOpen(false)
+    // add → newest first; edit/delete → stay on the current page
+    loadLedger(edit ? page : 1, q)
   }
 
   return (
@@ -265,116 +435,12 @@ export function MovementsSection() {
         </Button>
         <FromMacro onDone={() => loadLedger(1, q)} />
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger render={<Button size="sm" onClick={openModal}><Plus /> Add Movement</Button>} />
+          {!edit && (
+            <DialogTrigger render={<Button size="sm" onClick={openAdd}><Plus /> Add Movement</Button>} />
+          )}
           <DialogContent className="sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Add movement</DialogTitle>
-            </DialogHeader>
-            <div className="flex flex-col gap-3">
-              <div className="flex gap-2">
-                <Input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-40"
-                />
-                <Input
-                  value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
-                  placeholder="name"
-                  className="flex-1"
-                />
-              </div>
-              <div className="flex flex-col gap-2">
-                <div className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] gap-2 text-xs text-muted-foreground">
-                  <span>Account</span>
-                  <span>Side</span>
-                  <span>Amount</span>
-                  <span>Currency</span>
-                </div>
-                {legs.map((l, i) => (
-                  <div key={i} className="grid grid-cols-[1fr_6rem_6rem_5rem_2rem] items-center gap-2">
-                    <select
-                      className={selectCls + " min-w-0"}
-                      value={l.account_id}
-                      onChange={(e) => setLeg(i, { account_id: e.target.value })}
-                      aria-label="Account"
-                    >
-                      <option value="">Account…</option>
-                      {accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      className={selectCls}
-                      value={l.side}
-                      onChange={(e) => setLeg(i, { side: e.target.value as "dare" | "avere" })}
-                      aria-label="Side"
-                    >
-                      <option value="dare">Dare</option>
-                      <option value="avere">Avere</option>
-                    </select>
-                    <Input
-                      type="number"
-                      step="any"
-                      min="0"
-                      value={l.amount}
-                      onChange={(e) => setLeg(i, { amount: e.target.value })}
-                      placeholder="0.00"
-                      className="min-w-0"
-                    />
-                    <select
-                      className={selectCls}
-                      value={l.currency}
-                      onChange={(e) => setLeg(i, { currency: e.target.value as "EUR" | "USD" })}
-                      aria-label="Currency"
-                    >
-                      <option value="EUR">EUR</option>
-                      <option value="USD">USD</option>
-                    </select>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Remove leg"
-                      disabled={legs.length <= 2}
-                      onClick={() => removeLeg(i)}
-                    >
-                      <X />
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  onClick={() => setLegs((ls) => [...ls, newLeg()])}
-                >
-                  <Plus /> Add leg
-                </Button>
-              </div>
-              {imbalance.length > 0 && (
-                <Alert variant="destructive">
-                  <AlertTitle>Unbalanced</AlertTitle>
-                  <AlertDescription>
-                    {imbalance.join(" · ")} — dare and avere must be equal per
-                    currency.
-                  </AlertDescription>
-                </Alert>
-              )}
-              {addError && (
-                <Alert variant="destructive">
-                  <AlertTitle>Could not save</AlertTitle>
-                  <AlertDescription>{addError}</AlertDescription>
-                </Alert>
-              )}
-            </div>
-            <DialogFooter>
-              <Button size="sm" onClick={submit} disabled={saving || !ready}>
-                {saving ? "Saving…" : "Submit"}
-              </Button>
-            </DialogFooter>
+            {/* key forces a fresh form when switching between rows */}
+            <MovementForm key={edit?.id ?? "add"} edit={edit} onDone={onDone} />
           </DialogContent>
         </Dialog>
       </div>
@@ -393,7 +459,20 @@ export function MovementsSection() {
           <>
             <div className="flex flex-col gap-2">
               {ledger.items.map((m) => (
-                <div key={m.id} className="rounded-lg border px-3 py-2">
+                <div
+                  key={m.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Edit movement ${m.description ?? m.id}`}
+                  onClick={() => openEdit(m)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault()
+                      openEdit(m)
+                    }
+                  }}
+                  className="cursor-pointer rounded-lg border px-3 py-2 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                >
                   <div className="flex items-baseline gap-2">
                     <span className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
                       {fmtDate(m.date)}
